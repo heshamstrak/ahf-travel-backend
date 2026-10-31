@@ -4,6 +4,10 @@ import { MediaReader } from "../catalog/common/media";
 import { BRANDING_SLOTS } from "../admin/settings/branding-slots";
 
 const BRANDING_KEYS = ["branding.identity", "branding.header", "branding.theme", "branding.hero"] as const;
+// contact.whatsappNumber is deliberately included alongside the branding.* keys below: unlike every
+// other Setting row, it is meant to be shown to customers (the Contact-for-Price CTA's WhatsApp
+// link), so exposing it here is intentional, not an accidental widening of this allowlist.
+const CONTACT_WHATSAPP_KEY = "contact.whatsappNumber";
 
 interface BrandingIdentity {
   siteName?: string;
@@ -57,12 +61,13 @@ export class PublicSettingsService {
   ) {}
 
   async branding() {
-    const rows = await this.prisma.setting.findMany({ where: { key: { in: [...BRANDING_KEYS] } } });
+    const rows = await this.prisma.setting.findMany({ where: { key: { in: [...BRANDING_KEYS, CONTACT_WHATSAPP_KEY] } } });
     const byKey = new Map(rows.map((r) => [r.key, r.value]));
     const identity = (byKey.get("branding.identity") ?? {}) as BrandingIdentity;
     const header = (byKey.get("branding.header") ?? {}) as BrandingHeader;
     const theme = (byKey.get("branding.theme") ?? {}) as BrandingTheme;
     const hero = (byKey.get("branding.hero") ?? {}) as BrandingHero;
+    const whatsapp = byKey.get(CONTACT_WHATSAPP_KEY);
 
     const covers = await this.media.coversByOwner("SITE_BRANDING", Object.values(BRANDING_SLOTS));
     const imageOf = (ownerId: string) => covers.get(ownerId)?.url ?? null;
@@ -74,6 +79,7 @@ export class PublicSettingsService {
       hero: { ...hero, backgroundImageDesktop: imageOf(BRANDING_SLOTS.heroBackgroundDesktop), backgroundImageMobile: imageOf(BRANDING_SLOTS.heroBackgroundMobile) },
       logoUrl: imageOf(BRANDING_SLOTS.logo),
       faviconUrl: imageOf(BRANDING_SLOTS.favicon),
+      contactWhatsappNumber: typeof whatsapp === "string" ? whatsapp : null,
     };
   }
 }
