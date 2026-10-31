@@ -23,7 +23,9 @@ export interface TourSummary {
   meetingPoint: string;
   rating: { average: string | null; reviewCount: number };
   destination: { id: string; slug: string; name: string };
-  fromPricePerPerson: { amount: string; currency: string };
+  pricingMode: "FIXED_PRICE" | "CONTACT_FOR_PRICE";
+  /** Null when pricingMode is CONTACT_FOR_PRICE — never surface a price that isn't bookable. */
+  fromPricePerPerson: { amount: string; currency: string } | null;
   image: PublicImage | null;
 }
 
@@ -35,7 +37,7 @@ export interface TourDetail extends Omit<TourSummary, "image" | "fromPricePerPer
   importantInfo: string[];
   itinerary: { time: string; offsetMinutes: number; title: string; description: string }[];
   cancellationPolicy: { code: string; name: string; description: string; rules: unknown };
-  fromPricePerPerson: { amount: string; currency: string };
+  fromPricePerPerson: { amount: string; currency: string } | null;
   images: PublicImage[];
 }
 
@@ -85,7 +87,8 @@ export class ToursService {
       meetingPoint: row.meetingPoint,
       rating: { average: decimalText(row.guestRatingAvg), reviewCount: row.reviewCount },
       destination: row.destination,
-      fromPricePerPerson: { amount: moneyAmount(row.pricePerPerson) as string, currency: row.currency },
+      pricingMode: row.pricingMode,
+      fromPricePerPerson: row.pricingMode === "FIXED_PRICE" ? { amount: moneyAmount(row.pricePerPerson) as string, currency: row.currency } : null,
       image: covers.get(row.id) ?? null,
     }));
     return toPage(items, query, total);
@@ -115,7 +118,8 @@ export class ToursService {
       meetingPoint: tour.meetingPoint,
       rating: { average: decimalText(tour.guestRatingAvg), reviewCount: tour.reviewCount },
       destination: tour.destination,
-      fromPricePerPerson: { amount: moneyAmount(tour.pricePerPerson) as string, currency: tour.currency },
+      pricingMode: tour.pricingMode,
+      fromPricePerPerson: tour.pricingMode === "FIXED_PRICE" ? { amount: moneyAmount(tour.pricePerPerson) as string, currency: tour.currency } : null,
       overview: tour.overview,
       highlights: tour.highlights,
       included: tour.included,

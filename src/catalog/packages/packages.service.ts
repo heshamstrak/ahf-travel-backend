@@ -19,7 +19,9 @@ export interface PackageSummary {
   durationNights: number;
   budgetTier: string;
   pricingBasis: string;
-  startingPrice: { amount: string; currency: string };
+  pricingMode: "FIXED_PRICE" | "CONTACT_FOR_PRICE";
+  /** Null when pricingMode is CONTACT_FOR_PRICE — never surface a price that isn't bookable. */
+  startingPrice: { amount: string; currency: string } | null;
   destinations: { id: string; slug: string; name: string }[];
   includes: { hotel: boolean; tours: boolean; transfers: boolean };
   nextDeparture: string | null;
@@ -90,7 +92,8 @@ export class PackagesService {
       durationNights: row.durationNights,
       budgetTier: row.budgetTier,
       pricingBasis: row.pricingBasis,
-      startingPrice: { amount: moneyAmount(row.basePrice) as string, currency: row.currency },
+      pricingMode: row.pricingMode,
+      startingPrice: row.pricingMode === "FIXED_PRICE" ? { amount: moneyAmount(row.basePrice) as string, currency: row.currency } : null,
       destinations: row.destinations,
       includes: includesFlags(row.includes),
       nextDeparture: row.departures[0]?.startsOn.toISOString().slice(0, 10) ?? null,
@@ -111,7 +114,8 @@ export class PackagesService {
       durationNights: pkg.durationNights,
       budgetTier: pkg.budgetTier,
       pricingBasis: pkg.pricingBasis,
-      startingPrice: { amount: moneyAmount(pkg.basePrice) as string, currency: pkg.currency },
+      pricingMode: pkg.pricingMode,
+      startingPrice: pkg.pricingMode === "FIXED_PRICE" ? { amount: moneyAmount(pkg.basePrice) as string, currency: pkg.currency } : null,
       destinations: pkg.destinations,
       includes: includesFlags(pkg.includes),
       overview: pkg.overview,

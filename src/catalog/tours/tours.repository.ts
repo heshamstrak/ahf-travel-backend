@@ -86,6 +86,7 @@ export class ToursRepository {
           languages: true,
           currency: true,
           pricePerPerson: true,
+          pricingMode: true,
           guestRatingAvg: true,
           reviewCount: true,
           meetingPoint: true,

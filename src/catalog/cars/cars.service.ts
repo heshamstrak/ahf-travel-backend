@@ -23,7 +23,9 @@ export interface CarSummary {
   bags: number;
   doors: number;
   minDriverAge: number;
-  pricePerDay: { amount: string; currency: string };
+  pricingMode: "FIXED_PRICE" | "CONTACT_FOR_PRICE";
+  /** Null when pricingMode is CONTACT_FOR_PRICE — never surface a price that isn't bookable. */
+  pricePerDay: { amount: string; currency: string } | null;
   image: PublicImage | null;
   rental: RentalEcho | null;
 }
@@ -84,7 +86,8 @@ export class CarsService {
       bags: row.bags,
       doors: row.doors,
       minDriverAge: row.minDriverAge,
-      pricePerDay: { amount: moneyAmount(row.pricePerDay) as string, currency: row.currency },
+      pricingMode: row.pricingMode,
+      pricePerDay: row.pricingMode === "FIXED_PRICE" ? { amount: moneyAmount(row.pricePerDay) as string, currency: row.currency } : null,
       image: covers.get(row.id) ?? null,
       rental,
     }));
@@ -126,7 +129,8 @@ export class CarsService {
       bags: car.bags,
       doors: car.doors,
       minDriverAge: car.minDriverAge,
-      pricePerDay: { amount: moneyAmount(car.pricePerDay) as string, currency: car.currency },
+      pricingMode: car.pricingMode,
+      pricePerDay: car.pricingMode === "FIXED_PRICE" ? { amount: moneyAmount(car.pricePerDay) as string, currency: car.currency } : null,
       includedKmPerDay: car.includedKmPerDay,
       fuelPolicy: car.fuelPolicy,
       deposit: { amount: moneyAmount(car.depositAmount) as string, currency: car.currency },
