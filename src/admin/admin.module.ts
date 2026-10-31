@@ -15,6 +15,7 @@ import { AdminSettingsModule } from "./settings/admin-settings.module";
 import { AdminBookingsModule } from "./bookings/admin-bookings.module";
 import { AdminPricingRulesModule } from "./pricing/admin-pricing-rules.module";
 import { AdminInquiriesModule } from "./inquiries/admin-inquiries.module";
+import { AdminCustomersModule } from "./customers/admin-customers.module";
 
 /**
  * The whole admin surface, gathered in one place for AppModule to import. Payment review
@@ -40,6 +41,7 @@ import { AdminInquiriesModule } from "./inquiries/admin-inquiries.module";
     AdminBookingsModule,
     AdminPricingRulesModule,
     AdminInquiriesModule,
+    AdminCustomersModule,
   ],
 })
 export class AdminModule {}
