@@ -236,6 +236,13 @@ enum ActorType {
   PROVIDER
 }
 
+enum InquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
 // ---------- Identity (2 models) ----------
 
 model User {
@@ -257,9 +264,10 @@ model User {
   updatedAt        DateTime   @updatedAt
   deletedAt        DateTime?
 
-  tokens    AuthToken[]
-  bookings  Booking[]
-  favorites Favorite[]
+  tokens            AuthToken[]
+  bookings          Booking[]
+  favorites         Favorite[]
+  assignedInquiries Inquiry[]
 
   @@index([role, status])
 }
@@ -1084,6 +1092,34 @@ model Favorite {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, productType, productId])
+  @@index([productType, productId])
+}
+
+// A plain contact-form submission or a product-anchored "Request a Quote" / WhatsApp click.
+// productId is deliberately NOT a foreign key: productType determines which table it would
+// reference, and it is never validated against that table at write time, so a spam or garbage
+// submission can never fail with a 500. Soft lifecycle (no hard delete), the same convention
+// every other content model in this schema uses for DRAFT/PUBLISHED/ARCHIVED.
+model Inquiry {
+  id            String        @id @default(uuid()) @db.Uuid
+  name          String        @db.VarChar(120)
+  email         String        @db.VarChar(200)
+  phone         String?       @db.VarChar(40)
+  message       String        @db.Text
+  productType   ProductType?
+  productId     String?       @db.Uuid
+  locale        String        @db.VarChar(5)
+  source        String        @db.VarChar(40)
+  status        InquiryStatus @default(NEW)
+  assignedToId  String?       @db.Uuid
+  internalNotes String?       @db.Text
+  respondedAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  assignedTo User? @relation(fields: [assignedToId], references: [id])
+
+  @@index([status, createdAt])
   @@index([productType, productId])
 }
 

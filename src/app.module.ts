@@ -20,6 +20,7 @@ import { PackagesModule } from "./catalog/packages/packages.module";
 import { ConferenceEventsModule } from "./catalog/conference-events/conference-events.module";
 import { QuotesModule } from "./quotes/quotes.module";
 import { BookingsModule } from "./bookings/bookings.module";
+import { InquiriesModule } from "./inquiries/inquiries.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { PublicSettingsModule } from "./settings/public-settings.module";
 import { AdminModule } from "./admin/admin.module";
@@ -50,6 +51,7 @@ import { AdminModule } from "./admin/admin.module";
     ConferenceEventsModule,
     QuotesModule,
     BookingsModule,
+    InquiriesModule,
     PaymentsModule,
     PublicSettingsModule,
     AdminModule,
