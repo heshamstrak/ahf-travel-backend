@@ -187,6 +187,8 @@ export class QuotesService {
         return this.pricer.transfer(dto.productId, parseSelection("TRANSFER", dto.selection), today);
       case "PACKAGE":
         return this.pricer.packageDeparture(dto.productId, parseSelection("PACKAGE", dto.selection), businessDay(now));
+      case "CONFERENCE_EVENT":
+        return this.pricer.conferenceEvent(dto.productId, parseSelection("CONFERENCE_EVENT", dto.selection), now);
     }
   }
 

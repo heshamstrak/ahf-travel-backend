@@ -76,3 +76,15 @@ export async function guardedSetPackageDepartureCapacity(tx: Tx, departureId: st
     throw new PricingRejection(409, "INVENTORY_BELOW_COMMITTED", "Cannot set capacity below the places already held or booked");
   }
 }
+
+export async function guardedSetConferenceEventSessionCapacity(tx: Tx, sessionId: string, capacity: number): Promise<void> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    UPDATE "ConferenceEventSession"
+       SET "capacity" = ${capacity}, "version" = "version" + 1
+     WHERE "id" = ${sessionId}::uuid
+       AND "heldSeats" + "bookedSeats" <= ${capacity}
+     RETURNING "id"`;
+  if (rows.length === 0) {
+    throw new PricingRejection(409, "INVENTORY_BELOW_COMMITTED", "Cannot set capacity below the seats already held or booked");
+  }
+}

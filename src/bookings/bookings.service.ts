@@ -14,7 +14,7 @@ import { BookingTransactionHooks } from "./failure-injection";
 import { BookingsRepository, ConsumedQuote } from "./bookings.repository";
 import { CancelBookingDto, CreateBookingDto, ListMyBookingsQuery } from "./bookings.dto";
 import { pageMeta } from "../catalog/common/query";
-import { holdCar, holdHotel, holdPackage, holdTour, holdTransfer, releaseBookingItem } from "./inventory-hold";
+import { holdCar, holdConferenceEvent, holdHotel, holdPackage, holdTour, holdTransfer, releaseBookingItem } from "./inventory-hold";
 
 export interface BookingActor {
   userId?: string;
@@ -378,6 +378,8 @@ export class BookingsService {
         return this.planTransfer(quote);
       case "PACKAGE":
         return this.planPackage(quote);
+      case "CONFERENCE_EVENT":
+        return this.planConferenceEvent(quote);
       default:
         throw new Error(`unknown product type ${quote.productType}`);
     }
@@ -494,6 +496,26 @@ export class BookingsService {
       children: sel.children,
       details: { adults: sel.adults, children: sel.children, ...(sel.rooms !== undefined ? { rooms: sel.rooms } : {}) },
       hold: (tx, onFirst) => holdPackage(tx, { packageDepartureId: quote.productId, travellers }, onFirst),
+    };
+  }
+
+  private planConferenceEvent(quote: ConsumedQuote): ItemPlan {
+    const req = this.requestOf(quote) as unknown as {
+      selection: { attendees: number };
+      product: { service: { id: string }; session: { startsAt: string } };
+    };
+    const { selection: sel, product: prod } = req;
+    const startsAt = new Date(prod.session.startsAt);
+    return {
+      productId: prod.service.id,
+      fks: { conferenceEventSessionId: quote.productId },
+      startsAt,
+      endsAt: startsAt,
+      quantity: sel.attendees,
+      adults: null,
+      children: null,
+      details: { attendees: sel.attendees },
+      hold: (tx, onFirst) => holdConferenceEvent(tx, { conferenceEventSessionId: quote.productId, attendees: sel.attendees }, onFirst),
     };
   }
 

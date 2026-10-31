@@ -47,6 +47,7 @@ export const SELECTION_SCHEMAS = {
       rooms: count(1, 10).optional(),
     })
     .strict(),
+  CONFERENCE_EVENT: z.object({ attendees: count(1, 500) }).strict(),
 } as const;
 
 export type ProductKind = keyof typeof SELECTION_SCHEMAS;

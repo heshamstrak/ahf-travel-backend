@@ -9,6 +9,7 @@ import { AdminToursModule } from "./tours/admin-tours.module";
 import { AdminCarsModule } from "./cars/admin-cars.module";
 import { AdminTransfersModule } from "./transfers/admin-transfers.module";
 import { AdminPackagesModule } from "./packages/admin-packages.module";
+import { AdminConferenceEventsModule } from "./conference-events/admin-conference-events.module";
 import { AdminMediaModule } from "./media/admin-media.module";
 import { AdminSettingsModule } from "./settings/admin-settings.module";
 import { AdminBookingsModule } from "./bookings/admin-bookings.module";
@@ -32,6 +33,7 @@ import { AdminPricingRulesModule } from "./pricing/admin-pricing-rules.module";
     AdminCarsModule,
     AdminTransfersModule,
     AdminPackagesModule,
+    AdminConferenceEventsModule,
     AdminMediaModule,
     AdminSettingsModule,
     AdminBookingsModule,

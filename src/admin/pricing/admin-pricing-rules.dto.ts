@@ -5,7 +5,7 @@ import { PageQueryDto, toBoolean, toInt, toNumber, toTrimmed } from "../../catal
 const PRICING_RULE_KINDS = ["TAX", "FEE", "SURCHARGE", "DISCOUNT"] as const;
 export type PricingRuleKindCode = (typeof PRICING_RULE_KINDS)[number];
 
-const PRODUCT_TYPES = ["HOTEL", "TOUR", "CAR", "TRANSFER", "PACKAGE"] as const;
+const PRODUCT_TYPES = ["HOTEL", "TOUR", "CAR", "TRANSFER", "PACKAGE", "CONFERENCE_EVENT"] as const;
 export type ProductTypeCode = (typeof PRODUCT_TYPES)[number];
 
 export class ListPricingRulesQuery extends PageQueryDto {

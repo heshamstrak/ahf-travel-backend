@@ -17,6 +17,7 @@ import { ToursModule } from "./catalog/tours/tours.module";
 import { CarsModule } from "./catalog/cars/cars.module";
 import { TransfersModule } from "./catalog/transfers/transfers.module";
 import { PackagesModule } from "./catalog/packages/packages.module";
+import { ConferenceEventsModule } from "./catalog/conference-events/conference-events.module";
 import { QuotesModule } from "./quotes/quotes.module";
 import { BookingsModule } from "./bookings/bookings.module";
 import { PaymentsModule } from "./payments/payments.module";
@@ -46,6 +47,7 @@ import { AdminModule } from "./admin/admin.module";
     CarsModule,
     TransfersModule,
     PackagesModule,
+    ConferenceEventsModule,
     QuotesModule,
     BookingsModule,
     PaymentsModule,

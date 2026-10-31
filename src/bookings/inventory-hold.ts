@@ -179,6 +179,25 @@ export async function releasePackage(tx: Tx, hold: PackageHold): Promise<void> {
   });
 }
 
+// ---------------------------------------------------------------- Conferences & Events
+
+export interface ConferenceEventHold {
+  conferenceEventSessionId: string;
+  attendees: number;
+}
+
+export async function holdConferenceEvent(tx: Tx, hold: ConferenceEventHold, onFirst?: OnFirstMutation): Promise<void> {
+  await guarded(
+    tx.conferenceEventSession.update({ where: { id: hold.conferenceEventSessionId }, data: { heldSeats: { increment: hold.attendees } } }),
+    "This session",
+  );
+  await onFirst?.();
+}
+
+export async function releaseConferenceEvent(tx: Tx, hold: ConferenceEventHold): Promise<void> {
+  await tx.conferenceEventSession.update({ where: { id: hold.conferenceEventSessionId }, data: { heldSeats: { decrement: hold.attendees } } });
+}
+
 // ---------------------------------------------------------------- Release from a persisted item
 // Used by cancellation and by the expiry worker: both start from a BookingItem row that already
 // exists, not from a fresh quote, so the resource ids and quantities come straight from that row.
@@ -218,6 +237,9 @@ export async function releaseBookingItem(tx: Tx, item: BookingItem): Promise<voi
     }
     case "PACKAGE":
       await releasePackage(tx, { packageDepartureId: item.packageDepartureId!, travellers: item.quantity });
+      return;
+    case "CONFERENCE_EVENT":
+      await releaseConferenceEvent(tx, { conferenceEventSessionId: item.conferenceEventSessionId!, attendees: item.quantity });
       return;
   }
 }

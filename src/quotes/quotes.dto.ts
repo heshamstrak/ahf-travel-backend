@@ -1,6 +1,6 @@
 import { IsIn, IsObject, IsOptional, IsUUID, Matches } from "class-validator";
 
-export const QUOTE_PRODUCT_TYPES = ["HOTEL", "TOUR", "CAR", "TRANSFER", "PACKAGE"] as const;
+export const QUOTE_PRODUCT_TYPES = ["HOTEL", "TOUR", "CAR", "TRANSFER", "PACKAGE", "CONFERENCE_EVENT"] as const;
 export type QuoteProductType = (typeof QUOTE_PRODUCT_TYPES)[number];
 
 /**
