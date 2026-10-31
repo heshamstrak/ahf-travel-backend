@@ -107,6 +107,7 @@ export class QuotesRepository {
             title: true,
             currency: true,
             pricePerPerson: true,
+            pricingMode: true,
             maxGroupSize: true,
             cancellationPolicy: { select: { code: true, name: true, description: true } },
           },
@@ -191,6 +192,7 @@ export class QuotesRepository {
             pricingBasis: true,
             currency: true,
             basePrice: true,
+            pricingMode: true,
             singleSupplement: true,
             childPrice: true,
             extraPersonPrice: true,
@@ -198,6 +200,18 @@ export class QuotesRepository {
             maxTravellers: true,
             cancellationPolicy: { select: { code: true, name: true, description: true } },
           },
+        },
+      },
+    });
+  }
+
+  /** A session that is open for sale, of a published, non-deleted service. */
+  findConferenceEventSession(sessionId: string) {
+    return this.prisma.conferenceEventSession.findFirst({
+      where: { id: sessionId, status: "OPEN", service: { status: "PUBLISHED", deletedAt: null } },
+      include: {
+        service: {
+          select: { id: true, slug: true, name: true, currency: true, basePrice: true, pricingMode: true },
         },
       },
     });

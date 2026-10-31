@@ -20,7 +20,7 @@ import type { Selection } from "./quote-selection";
 
 /** A product priced for one selection: the base lines and the facts rules are checked against. */
 export interface PricedProduct {
-  productType: "HOTEL" | "TOUR" | "CAR" | "TRANSFER" | "PACKAGE";
+  productType: "HOTEL" | "TOUR" | "CAR" | "TRANSFER" | "PACKAGE" | "CONFERENCE_EVENT";
   productId: string;
   currency: string;
   lines: BaseLine[];
@@ -42,6 +42,14 @@ function inThePast(field: string): PricingRejection {
   return new PricingRejection(422, "VALIDATION_FAILED", "must not be in the past", field);
 }
 
+/** A CONTACT_FOR_PRICE product has no bookable price: quoting or booking it is always refused,
+ *  before any availability check runs. */
+function assertBookable(pricingMode: "FIXED_PRICE" | "CONTACT_FOR_PRICE"): void {
+  if (pricingMode === "CONTACT_FOR_PRICE") {
+    throw new PricingRejection(409, "CONTACT_FOR_PRICE_NOT_BOOKABLE", "This product is available by inquiry only and cannot be booked online");
+  }
+}
+
 /** A free-units count from the availability counters. Units are never reserved here. */
 function freeUnits(total: number, ...taken: number[]): number {
   return total - taken.reduce((sum, value) => sum + value, 0);
@@ -54,6 +62,7 @@ export class ProductPricer {
   async hotel(ratePlanId: string, sel: Selection<"HOTEL">, today: string): Promise<PricedProduct> {
     const plan = await this.repo.findSellableRatePlan(ratePlanId);
     if (!plan) throw notFound("Rate");
+    assertBookable(plan.pricingMode);
     if (sel.checkIn < today) throw inThePast("checkIn");
     const nights = dayDifference(sel.checkIn, sel.checkOut);
     if (nights < 1) throw new PricingRejection(422, "VALIDATION_FAILED", "checkOut must be after checkIn", "checkOut");
@@ -120,6 +129,7 @@ export class ProductPricer {
     if (!session || session.startsAt <= now) throw notFound("Tour session");
 
     const tour = session.tour;
+    assertBookable(tour.pricingMode);
     const currency = session.overrideCurrency ?? tour.currency;
     const unit = parseMoney((session.priceOverride ?? tour.pricePerPerson).toString(), currency);
     const lines = tourLines({ unit, participants: sel.participants, maxGroupSize: tour.maxGroupSize });
@@ -143,9 +153,40 @@ export class ProductPricer {
     };
   }
 
+  async conferenceEvent(sessionId: string, sel: Selection<"CONFERENCE_EVENT">, now: Date): Promise<PricedProduct> {
+    const session = await this.repo.findConferenceEventSession(sessionId);
+    if (!session || session.startsAt <= now) throw notFound("Session");
+
+    const service = session.service;
+    assertBookable(service.pricingMode);
+    const currency = session.overrideCurrency ?? service.currency ?? "EGP";
+    const basePrice = session.priceOverride ?? service.basePrice;
+    if (basePrice === null) throw new PricingConfigError(`conference event service ${service.id} has no price configured despite FIXED_PRICE`);
+    const unit = parseMoney(basePrice.toString(), currency);
+    const lines = tourLines({ unit, participants: sel.attendees, maxGroupSize: session.capacity });
+    if (freeUnits(session.capacity, session.bookedSeats, session.heldSeats) < sel.attendees) {
+      throw new PricingRejection(409, "NOT_AVAILABLE", "not enough seats are left for this session");
+    }
+
+    return {
+      productType: "CONFERENCE_EVENT",
+      productId: session.id,
+      currency,
+      lines,
+      notes: {},
+      facts: { travellers: sel.attendees },
+      selection: { attendees: sel.attendees },
+      product: {
+        service: { id: service.id, slug: service.slug, name: service.name },
+        session: { id: session.id, startsAt: session.startsAt.toISOString() },
+      },
+    };
+  }
+
   async car(carModelId: string, sel: Selection<"CAR">, today: string): Promise<PricedProduct> {
     const car = await this.repo.findSellableCarModel(carModelId);
     if (!car) throw notFound("Car");
+    assertBookable(car.pricingMode);
     const location = await this.repo.findPickupLocation(sel.pickupLocationId);
     if (!location) throw notFound("Pick-up location");
     if (sel.pickupDate < today) throw inThePast("pickupDate");
@@ -186,6 +227,7 @@ export class ProductPricer {
     const date = utcDay(sel.date);
     const rate = await this.repo.findTransferRate(transferRateId, date);
     if (!rate) throw notFound("Transfer rate");
+    assertBookable(rate.pricingMode);
 
     const vehicle = rate.vehicleClass;
     assertTransferParty(sel.passengers, sel.luggage, vehicle.passengersMax, vehicle.luggageMax);
@@ -217,6 +259,7 @@ export class ProductPricer {
     const departure = await this.repo.findDeparture(departureId, today);
     if (!departure) throw notFound("Departure");
     const pkg = departure.package;
+    assertBookable(pkg.pricingMode);
     const basis = pkg.pricingBasis;
     const travellers = sel.adults + sel.children;
 

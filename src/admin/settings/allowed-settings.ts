@@ -16,6 +16,7 @@ export const ALLOWED_SETTING_KEYS = [
   "branding.header",
   "branding.theme",
   "branding.hero",
+  "contact.whatsappNumber",
 ] as const;
 export type AllowedSettingKey = (typeof ALLOWED_SETTING_KEYS)[number];
 
@@ -81,6 +82,9 @@ const schemas: Record<AllowedSettingKey, z.ZodTypeAny> = {
   "branding.header": brandingHeaderSchema,
   "branding.theme": brandingThemeSchema,
   "branding.hero": brandingHeroSchema,
+  /** The phone number shown on the public Contact-for-Price / WhatsApp CTA for products with no
+   *  online checkout (see PricingMode.CONTACT_FOR_PRICE). */
+  "contact.whatsappNumber": z.string().min(1).max(30),
 };
 
 export function validateSettingValue(key: AllowedSettingKey, value: unknown): unknown {
