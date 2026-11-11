@@ -62,6 +62,7 @@ export class AdminCarsService {
           currency: dto.currency.toUpperCase(),
           pricePerDay: dto.pricePerDay,
           depositAmount: dto.depositAmount,
+          pricingMode: dto.pricingMode ?? "FIXED_PRICE",
           coverage: dto.coverage ?? [],
           rentalConditions: dto.rentalConditions ?? [],
           pickupNotes: dto.pickupNotes ?? null,

@@ -69,6 +69,7 @@ export class AdminPackagesService {
           pricingBasis: dto.pricingBasis,
           currency: dto.currency.toUpperCase(),
           basePrice: dto.basePrice,
+          pricingMode: dto.pricingMode ?? "FIXED_PRICE",
           singleSupplement: dto.singleSupplement ?? null,
           childPrice: dto.childPrice ?? null,
           extraPersonPrice: dto.extraPersonPrice ?? null,

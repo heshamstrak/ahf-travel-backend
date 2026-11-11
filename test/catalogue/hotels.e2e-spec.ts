@@ -244,8 +244,11 @@ describe("Hotels API (integration)", () => {
       expect(res.body.fromPricePerNight).toBeNull();
     });
 
-    it("rejects a malformed identifier with 422", async () => {
-      expectProblem(await api(t).get(`${PREFIX}/hotels/Marriott`), 422, "VALIDATION_FAILED");
+    it("returns 404 for a wrong-case slug that still doesn't match any hotel, resolves a wrong-case real slug, and 422s a genuinely malformed identifier", async () => {
+      expectProblem(await api(t).get(`${PREFIX}/hotels/Marriott`), 404, "NOT_FOUND");
+      const byWrongCase = await api(t).get(`${PREFIX}/hotels/Marriott-Mena-House`).expect(200);
+      expect(byWrongCase.body.slug).toBe("marriott-mena-house");
+      expectProblem(await api(t).get(`${PREFIX}/hotels/not%20valid`), 422, "VALIDATION_FAILED");
     });
   });
 

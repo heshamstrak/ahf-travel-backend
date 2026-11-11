@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer";
-import { IsIn, IsInt, IsOptional, IsString, Length, Min, ValidateIf } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Min, ValidateIf } from "class-validator";
 import { toInt, toNumber, toTrimmed } from "../../catalog/common/query";
 
 const PRICING_MODES = ["FIXED_PRICE", "CONTACT_FOR_PRICE"] as const;
@@ -8,6 +8,7 @@ export type PricingModeCode = (typeof PRICING_MODES)[number];
 export class CreateConferenceEventServiceDto {
   @Transform(toTrimmed)
   @IsString()
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "must be a lowercase slug" })
   @Length(1, 120)
   slug!: string;
 

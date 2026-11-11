@@ -1,14 +1,16 @@
 import { Transform } from "class-transformer";
-import { ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from "class-validator";
+import { ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Matches, Max, Min } from "class-validator";
 import { toBoolean, toInt, toNumber, toTrimmed } from "../../catalog/common/query";
 import { toStringList } from "../../catalog/common/lists";
 
 const CAR_CATEGORIES = ["ECONOMY", "COMPACT", "SUV", "PREMIUM_SUV", "LUXURY"] as const;
 const TRANSMISSIONS = ["AUTOMATIC", "MANUAL"] as const;
+const PRICING_MODES = ["FIXED_PRICE", "CONTACT_FOR_PRICE"] as const;
 
 export class CreateCarModelDto {
   @Transform(toTrimmed)
   @IsString()
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "must be a lowercase slug" })
   @Length(1, 120)
   slug!: string;
 
@@ -73,6 +75,10 @@ export class CreateCarModelDto {
   @Transform(toNumber)
   @IsNumber()
   depositAmount!: number;
+
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: (typeof PRICING_MODES)[number];
 
   @IsOptional()
   @Transform(toStringList)
@@ -162,6 +168,10 @@ export class UpdateCarModelDto {
   @Transform(toNumber)
   @IsNumber()
   depositAmount?: number;
+
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: (typeof PRICING_MODES)[number];
 
   @IsOptional()
   @Transform(toStringList)

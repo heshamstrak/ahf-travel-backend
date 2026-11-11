@@ -134,9 +134,12 @@ describe("Cars API (integration)", () => {
     expect(res.body.rentalConditions).toContain("Driver must be 25 or older for luxury category");
   });
 
-  it("returns 404 for drafts and unknown models, and 422 for malformed slugs", async () => {
+  it("returns 404 for drafts, unknown and wrong-case-but-still-missing models, resolves a wrong-case real slug, and 422s a genuinely malformed identifier", async () => {
     expectProblem(await api(t).get(`${PREFIX}/cars/hidden-draft-car`), 404, "NOT_FOUND");
     expectProblem(await api(t).get(`${PREFIX}/cars/no-such-car`), 404, "NOT_FOUND");
-    expectProblem(await api(t).get(`${PREFIX}/cars/Corolla`), 422, "VALIDATION_FAILED");
+    expectProblem(await api(t).get(`${PREFIX}/cars/Corolla`), 404, "NOT_FOUND");
+    const byWrongCase = await api(t).get(`${PREFIX}/cars/Toyota-Corolla`).expect(200);
+    expect(byWrongCase.body.slug).toBe("toyota-corolla");
+    expectProblem(await api(t).get(`${PREFIX}/cars/not%20valid`), 422, "VALIDATION_FAILED");
   });
 });

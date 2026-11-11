@@ -68,6 +68,7 @@ export class AdminToursService {
           languages: dto.languages ?? [],
           currency: dto.currency.toUpperCase(),
           pricePerPerson: dto.pricePerPerson,
+          pricingMode: dto.pricingMode ?? "FIXED_PRICE",
           overview: dto.overview,
           highlights: dto.highlights ?? [],
           included: dto.included ?? [],

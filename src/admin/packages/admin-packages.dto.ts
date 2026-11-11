@@ -1,10 +1,11 @@
 import { Transform, Type } from "class-transformer";
-import { ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Matches, Min, ValidateNested } from "class-validator";
 import { toInt, toNumber, toTrimmed } from "../../catalog/common/query";
 import { toStringList } from "../../catalog/common/lists";
 
 const BUDGET_TIERS = ["BUDGET", "MID", "LUXURY"] as const;
 const PRICING_BASES = ["PER_PERSON", "PER_ROOM", "PER_PACKAGE"] as const;
+const PRICING_MODES = ["FIXED_PRICE", "CONTACT_FOR_PRICE"] as const;
 
 export class ItineraryDayDto {
   @Transform(toInt)
@@ -23,6 +24,7 @@ export class ItineraryDayDto {
 export class CreatePackageDto {
   @Transform(toTrimmed)
   @IsString()
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "must be a lowercase slug" })
   @Length(1, 120)
   slug!: string;
 
@@ -56,6 +58,10 @@ export class CreatePackageDto {
   @Transform(toNumber)
   @IsNumber()
   basePrice!: number;
+
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: (typeof PRICING_MODES)[number];
 
   @IsOptional()
   @Transform(toNumber)
@@ -143,6 +149,10 @@ export class UpdatePackageDto {
   @Transform(toNumber)
   @IsNumber()
   basePrice?: number;
+
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: (typeof PRICING_MODES)[number];
 
   @IsOptional()
   @Transform(toNumber)

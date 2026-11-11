@@ -113,8 +113,9 @@ describe("Destinations API (integration)", () => {
     );
   });
 
-  it("rejects a malformed identifier with 422, not 404", async () => {
-    expectProblem(await api(t).get(`${PREFIX}/destinations/Cairo`), 422, "VALIDATION_FAILED");
+  it("resolves a wrong-case slug case-insensitively, but still rejects a genuinely malformed identifier with 422", async () => {
+    const res = await api(t).get(`${PREFIX}/destinations/Cairo`).expect(200);
+    expect(res.body.slug).toBe("cairo");
     expectProblem(await api(t).get(`${PREFIX}/destinations/not%20valid`), 422, "VALIDATION_FAILED");
   });
 });

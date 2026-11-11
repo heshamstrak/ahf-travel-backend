@@ -158,11 +158,13 @@ describe("Packages API (integration)", () => {
       expectProblem(await api(t).get(`${PREFIX}/packages/no-such-package`), 404, "NOT_FOUND");
     });
 
-    it("resolves by UUID and rejects a malformed identifier", async () => {
+    it("resolves by UUID, resolves a wrong-case slug case-insensitively, and rejects a genuinely malformed identifier", async () => {
       const list = await api(t).get(`${PREFIX}/packages?destination=giza`).expect(200);
       const res = await api(t).get(`${PREFIX}/packages/${list.body.items[0].id as string}`).expect(200);
       expect(res.body.slug).toBe("cairo-weekend");
-      expectProblem(await api(t).get(`${PREFIX}/packages/Cairo-Weekend`), 422, "VALIDATION_FAILED");
+      const byWrongCase = await api(t).get(`${PREFIX}/packages/Cairo-Weekend`).expect(200);
+      expect(byWrongCase.body.slug).toBe("cairo-weekend");
+      expectProblem(await api(t).get(`${PREFIX}/packages/not%20valid`), 422, "VALIDATION_FAILED");
     });
   });
 
