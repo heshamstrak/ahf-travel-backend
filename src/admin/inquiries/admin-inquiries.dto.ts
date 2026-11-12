@@ -1,7 +1,7 @@
 import { IsIn, IsOptional, IsString, IsUUID, Length } from "class-validator";
 import { PageQueryDto } from "../../catalog/common/query";
 
-const INQUIRY_STATUSES = ["NEW", "IN_PROGRESS", "RESOLVED", "CLOSED"] as const;
+const INQUIRY_STATUSES = ["NEW", "CONTACTED", "IN_PROGRESS", "RESOLVED", "CLOSED"] as const;
 
 export class ListInquiriesQuery extends PageQueryDto {
   @IsOptional()

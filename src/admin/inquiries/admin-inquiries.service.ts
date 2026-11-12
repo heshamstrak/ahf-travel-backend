@@ -28,7 +28,27 @@ export class AdminInquiriesService {
   async get(id: string) {
     const row = await this.prisma.inquiry.findUnique({ where: { id } });
     if (!row) throw Errors.notFound("Inquiry");
-    return row;
+
+    // Every status/notes change is already written to the append-only audit log by update()
+    // below — surfaced here read-only as the inquiry's status history, with nothing new to store.
+    const events = await this.prisma.auditEvent.findMany({
+      where: { aggregateType: "Inquiry", aggregateId: id, action: "inquiry.updated" },
+      orderBy: { occurredAt: "asc" },
+      select: { occurredAt: true, actorName: true, actorEmail: true, actorRole: true, after: true },
+    });
+    const statusHistory = events
+      .map((e) => {
+        const after = e.after as { status?: string; internalNotes?: string } | null;
+        return {
+          occurredAt: e.occurredAt,
+          actor: e.actorName ?? e.actorEmail ?? "Staff",
+          status: after?.status ?? null,
+          notesChanged: typeof after?.internalNotes === "string",
+        };
+      })
+      .filter((e) => e.status !== null);
+
+    return { ...row, statusHistory };
   }
 
   async update(id: string, dto: UpdateInquiryDto, actor: AdminActor) {

@@ -238,6 +238,7 @@ enum ActorType {
 
 enum InquiryStatus {
   NEW
+  CONTACTED
   IN_PROGRESS
   RESOLVED
   CLOSED
@@ -267,7 +268,8 @@ model User {
   tokens            AuthToken[]
   bookings          Booking[]
   favorites         Favorite[]
-  assignedInquiries Inquiry[]
+  assignedInquiries Inquiry[] @relation("InquiryAssignee")
+  inquiries         Inquiry[] @relation("InquiryCustomer")
 
   @@index([role, status])
 }
@@ -1096,18 +1098,26 @@ model Favorite {
 }
 
 // A plain contact-form submission or a product-anchored "Request a Quote" / WhatsApp click.
-// productId is deliberately NOT a foreign key: productType determines which table it would
-// reference, and it is never validated against that table at write time, so a spam or garbage
-// submission can never fail with a 500. Soft lifecycle (no hard delete), the same convention
-// every other content model in this schema uses for DRAFT/PUBLISHED/ARCHIVED.
+// productId IS validated against the right table at write time (by productType) when present —
+// the inquiry is rejected up front if the product doesn't exist or isn't publicly available, so a
+// customer can never forge a service reference. serviceName/serviceSlug are a snapshot resolved
+// by the backend at that same moment (never client-supplied), so the admin view stays accurate
+// even if the product is later renamed, unpublished or deleted. Soft lifecycle (no hard delete),
+// the same convention every other content model in this schema uses for DRAFT/PUBLISHED/ARCHIVED.
 model Inquiry {
   id            String        @id @default(uuid()) @db.Uuid
   name          String        @db.VarChar(120)
-  email         String        @db.VarChar(200)
-  phone         String?       @db.VarChar(40)
+  email         String?       @db.VarChar(200)
+  phone         String        @db.VarChar(40)
   message       String        @db.Text
   productType   ProductType?
   productId     String?       @db.Uuid
+  serviceName   String?       @db.VarChar(200)
+  serviceSlug   String?       @db.VarChar(120)
+  /** Free-form label→value pairs (dates, guest/passenger counts, route, …) shown verbatim in the
+   *  admin detail view — "Requested dates and requirements" — separate from the free-text message. */
+  details       Json?
+  customerId    String?       @db.Uuid
   locale        String        @db.VarChar(5)
   source        String        @db.VarChar(40)
   status        InquiryStatus @default(NEW)
@@ -1117,10 +1127,12 @@ model Inquiry {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  assignedTo User? @relation(fields: [assignedToId], references: [id])
+  assignedTo User? @relation("InquiryAssignee", fields: [assignedToId], references: [id])
+  customer   User? @relation("InquiryCustomer", fields: [customerId], references: [id])
 
   @@index([status, createdAt])
   @@index([productType, productId])
+  @@index([customerId])
 }
 
 // ---------- Audit and events ----------

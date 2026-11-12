@@ -1,15 +1,16 @@
 import { Transform } from "class-transformer";
-import { IsEmail, IsIn, IsOptional, IsString, IsUUID, Length } from "class-validator";
+import { IsEmail, IsIn, IsObject, IsOptional, IsString, IsUUID, Length } from "class-validator";
 import { toTrimmed } from "../catalog/common/query";
 
-const PRODUCT_TYPES = ["HOTEL", "TOUR", "CAR", "TRANSFER", "PACKAGE", "CONFERENCE_EVENT"] as const;
+export const PRODUCT_TYPES = ["HOTEL", "TOUR", "CAR", "TRANSFER", "PACKAGE", "CONFERENCE_EVENT"] as const;
 const LOCALES = ["en", "ar"] as const;
 const SOURCES = ["contact_form", "product_detail"] as const;
 
 /**
- * Public contact-form / "Request a Quote" submission. productId is accepted but never validated
- * against a product table here — see schema.prisma's comment on Inquiry.productId — so a garbage
- * or spam submission can never 500.
+ * Public contact-form / "Request a Quote" submission. Guests may submit without an account.
+ * When productType + productId are both given, the service they reference is resolved and
+ * validated server-side (exists, published/active) before the inquiry is ever saved — see
+ * InquiriesService.resolveService. serviceName/serviceSlug are never accepted from the client.
  */
 export class CreateInquiryDto {
   @Transform(toTrimmed)
@@ -18,19 +19,20 @@ export class CreateInquiryDto {
   name!: string;
 
   @Transform(toTrimmed)
-  @IsEmail()
-  @Length(1, 200)
-  email!: string;
+  @IsString()
+  @Length(3, 40)
+  phone!: string;
 
   @IsOptional()
   @Transform(toTrimmed)
-  @IsString()
-  @Length(1, 40)
-  phone?: string;
+  @IsEmail()
+  @Length(1, 200)
+  email?: string;
 
+  @IsOptional()
   @IsString()
-  @Length(1, 4000)
-  message!: string;
+  @Length(0, 4000)
+  message?: string;
 
   @IsOptional()
   @IsIn(PRODUCT_TYPES)
@@ -39,6 +41,13 @@ export class CreateInquiryDto {
   @IsOptional()
   @IsUUID()
   productId?: string;
+
+  /** Free-form label→value context (dates, guest/passenger counts, route, …) shown next to the
+   *  message in the admin view. Only plain string values survive — see
+   *  InquiriesService.sanitizeDetails — so this can never carry anything but display text. */
+  @IsOptional()
+  @IsObject()
+  details?: Record<string, unknown>;
 
   @IsIn(LOCALES)
   locale!: (typeof LOCALES)[number];
