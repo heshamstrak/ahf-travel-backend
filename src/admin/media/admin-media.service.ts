@@ -5,11 +5,13 @@ import { AppError, Errors } from "../../common/errors";
 import { writeAudit } from "../../common/audit";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AdminActor, auditActorOf } from "../common/admin-actor";
-import { ListMediaQuery, UpdateMediaDto, UploadMediaDto } from "./admin-media.dto";
+import { ImportMediaFromUrlDto, ListMediaQuery, UpdateMediaDto, UploadMediaDto } from "./admin-media.dto";
 import { validateImageFile } from "./image-validation";
 import { generatePublicMediaObjectName, PUBLIC_MEDIA_STORAGE } from "./public-media-storage";
 import type { FileStorage } from "../../payments/storage";
 import { BRANDING_SLOT_OWNER_IDS } from "../settings/branding-slots";
+import { assertSafeImageUrl } from "./ssrf-guard";
+import { validationFailed } from "../../common/errors";
 
 @Injectable()
 export class AdminMediaService {
@@ -93,6 +95,123 @@ export class AdminMediaService {
         aggregateType: "Media",
         aggregateId: row.id,
         after: { ownerType: dto.ownerType, ownerId: dto.ownerId },
+      });
+      return row;
+    });
+
+    return this.toView(media);
+  }
+
+  /**
+   * Fetches an image from an admin-supplied URL and attaches it, exactly like `upload()` but
+   * sourced server-side instead of from a multipart file — same storage provider (whatever
+   * `PUBLIC_MEDIA_STORAGE` is bound to, not hardcoded), same validation, same Media row shape.
+   * `dto.confirmedUsageRights` must be `true` (enforced by the DTO itself) — this method is the
+   * one place that boolean has any effect: it is never stored, it only gates whether this method
+   * runs at all, so there's no way to import an image without an admin having explicitly ticked it
+   * for this specific image, every time.
+   */
+  async importFromUrl(dto: ImportMediaFromUrlDto, maxBytes: number, actor: AdminActor) {
+    await this.assertOwnerExists(dto.ownerType, dto.ownerId);
+
+    const existing = await this.prisma.media.findFirst({
+      where: { ownerType: dto.ownerType, ownerId: dto.ownerId, sourceUrl: dto.url, deletedAt: null },
+    });
+    if (existing) throw Errors.conflict("DUPLICATE_IMAGE", "This exact image URL is already attached to this item");
+
+    // Resolves DNS itself and rejects anything private/reserved/loopback — not just a string check
+    // on the hostname, which a DNS-rebinding attack would bypass.
+    const url = await assertSafeImageUrl(dto.url);
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15_000);
+    let response: Response;
+    try {
+      // Manual redirect handling: a 3xx is rejected outright rather than followed, so a safe,
+      // validated URL can't be silently redirected to an unsafe one after the check above.
+      response = await fetch(url, {
+        redirect: "manual",
+        signal: controller.signal,
+        headers: { "User-Agent": "AHFTravelAdminImageImport/1.0 (+admin-initiated hotel media import)" },
+      });
+    } catch {
+      throw validationFailed([{ field: "url", message: "could not be fetched" }]);
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      throw validationFailed([{ field: "url", message: "redirects are not allowed — use the final, direct image URL" }]);
+    }
+    if (!response.ok) {
+      throw validationFailed([{ field: "url", message: `the server returned HTTP ${response.status}` }]);
+    }
+    const declaredLength = Number(response.headers.get("content-length") ?? "0");
+    if (declaredLength > maxBytes) {
+      throw validationFailed([{ field: "url", message: "file is too large" }]);
+    }
+    if (!response.body) {
+      throw validationFailed([{ field: "url", message: "the response had no content" }]);
+    }
+
+    // Enforced on the real byte stream, not just the (attacker-controlled, optional) Content-Length
+    // header — a server that lies about its length, or omits it, can't bypass the size limit.
+    interface ChunkResult {
+      done: boolean;
+      value?: Uint8Array;
+    }
+    const reader = response.body.getReader() as { read: () => Promise<ChunkResult>; cancel: () => Promise<void> };
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const result = await reader.read();
+      if (result.done || !result.value) break;
+      const value = result.value;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw validationFailed([{ field: "url", message: "file is too large" }]);
+      }
+      chunks.push(value);
+    }
+    const buffer = Buffer.concat(chunks);
+
+    const validated = validateImageFile({ buffer, size: buffer.length }, maxBytes);
+    const objectName = generatePublicMediaObjectName(validated.extension);
+    const stored = await this.storage.save(objectName, buffer);
+
+    const media = await this.prisma.$transaction(async (tx) => {
+      if (dto.isCover) {
+        await tx.media.updateMany({ where: { ownerType: dto.ownerType, ownerId: dto.ownerId, isCover: true, deletedAt: null }, data: { isCover: false } });
+      }
+      const nextSort = await tx.media.count({ where: { ownerType: dto.ownerType, ownerId: dto.ownerId, deletedAt: null } });
+      const row = await tx.media.create({
+        data: {
+          id: randomUUID(),
+          ownerType: dto.ownerType,
+          ownerId: dto.ownerId,
+          storageKey: stored.storageKey,
+          variants: {},
+          mimeType: validated.mimeType,
+          width: 0,
+          height: 0,
+          sizeBytes: stored.sizeBytes,
+          altText: dto.altText,
+          source: "UPLOAD",
+          sourceUrl: dto.url,
+          attribution: dto.attribution,
+          licenseCode: dto.licenseCode,
+          status: "READY",
+          isCover: dto.isCover ?? false,
+          sortOrder: nextSort,
+          uploadedById: actor.id,
+        },
+      });
+      await writeAudit(tx, {
+        actor: auditActorOf(actor),
+        action: "media.imported_from_url",
+        aggregateType: "Media",
+        aggregateId: row.id,
+        after: { ownerType: dto.ownerType, ownerId: dto.ownerId, sourceUrl: dto.url, attribution: dto.attribution, licenseCode: dto.licenseCode },
       });
       return row;
     });
@@ -193,7 +312,19 @@ export class AdminMediaService {
     }
   }
 
-  private toView(media: { id: string; ownerType: string; ownerId: string; storageKey: string; source?: string; sourceUrl?: string | null; altText: string; isCover: boolean; sortOrder: number }) {
+  private toView(media: {
+    id: string;
+    ownerType: string;
+    ownerId: string;
+    storageKey: string;
+    source?: string;
+    sourceUrl?: string | null;
+    attribution?: string | null;
+    licenseCode?: string | null;
+    altText: string;
+    isCover: boolean;
+    sortOrder: number;
+  }) {
     return {
       id: media.id,
       ownerType: media.ownerType,
@@ -205,6 +336,9 @@ export class AdminMediaService {
       altText: media.altText,
       isCover: media.isCover,
       sortOrder: media.sortOrder,
+      sourceUrl: media.sourceUrl ?? null,
+      attribution: media.attribution ?? null,
+      licenseCode: media.licenseCode ?? null,
     };
   }
 }

@@ -53,6 +53,37 @@ describe("Admin settings and staff provisioning (integration)", () => {
       const res = await api(t).get(`${ADMIN}/settings`).set("Authorization", `Bearer ${customerToken}`);
       expect(res.status).toBe(403);
     });
+
+    // contact.whatsappNumber is a single shared Setting row, not something seeded fresh per test
+    // run (this integration DB is migrated, never reset, between runs — see scripts/migrate-test.mjs).
+    // These tests never assume what it holds beforehand, and restore it to unset afterward so a
+    // later run (or a real local dev session sharing this DB) isn't left with test-only data.
+    afterAll(async () => {
+      await t.prisma.setting.deleteMany({ where: { key: "contact.whatsappNumber" } });
+    });
+
+    it("rejects a WhatsApp number that isn't a real international number, leaving whatever was configured before untouched", async () => {
+      const before = await api(t).get(`${PREFIX}/settings/branding`);
+      for (const bad of ["abc", "0123456789", "123", "+", "+201-234-5678"]) {
+        const res = await a().patch(`${ADMIN}/settings/contact.whatsappNumber`).send({ value: bad });
+        expect(res.status).toBe(409);
+      }
+      const after = await api(t).get(`${PREFIX}/settings/branding`);
+      expect(after.body.contactWhatsappNumber).toBe(before.body.contactWhatsappNumber);
+    });
+
+    it("accepts an international WhatsApp number, with or without a leading +, and the public endpoint reflects it immediately", async () => {
+      const saved = await a().patch(`${ADMIN}/settings/contact.whatsappNumber`).send({ value: "+201001234567" });
+      expect(saved.status).toBe(200);
+      expect(saved.body.value).toBe("+201001234567");
+
+      const pub = await api(t).get(`${PREFIX}/settings/branding`);
+      expect(pub.body.contactWhatsappNumber).toBe("+201001234567");
+
+      const savedNoPlus = await a().patch(`${ADMIN}/settings/contact.whatsappNumber`).send({ value: "201001234567" });
+      expect(savedNoPlus.status).toBe(200);
+      expect(savedNoPlus.body.value).toBe("201001234567");
+    });
   });
 
   describe("Branding settings", () => {

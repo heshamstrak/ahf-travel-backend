@@ -7,7 +7,7 @@ import type { AppConfig } from "../../config/env";
 import { AuthenticatedUser } from "../../auth/jwt-auth.guard";
 import { CurrentUser, Roles, RolesGuard } from "../../common/authz";
 import { adminActorFrom } from "../common/admin-actor";
-import { ListMediaQuery, UpdateMediaDto, UploadMediaDto } from "./admin-media.dto";
+import { ImportMediaFromUrlDto, ListMediaQuery, UpdateMediaDto, UploadMediaDto } from "./admin-media.dto";
 import { AdminMediaService } from "./admin-media.service";
 
 @Controller("admin/media")
@@ -29,6 +29,11 @@ export class AdminMediaController {
   async upload(@Body() dto: UploadMediaDto, @UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() user: AuthenticatedUser) {
     if (!file) throw new BadRequestException({ code: "VALIDATION_FAILED", title: "Some fields are invalid", errors: [{ field: "file", message: "is required" }] });
     return this.media.upload(dto, { buffer: file.buffer, size: file.size }, this.config.publicMediaMaxBytes, adminActorFrom(user));
+  }
+
+  @Post("import-from-url")
+  importFromUrl(@Body() dto: ImportMediaFromUrlDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.media.importFromUrl(dto, this.config.publicMediaMaxBytes, adminActorFrom(user));
   }
 
   @Patch(":id")

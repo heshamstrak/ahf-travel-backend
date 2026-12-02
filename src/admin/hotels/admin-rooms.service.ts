@@ -107,12 +107,21 @@ export class AdminRoomsService {
           hotelId,
           code: dto.code,
           name: dto.name,
+          nameAr: dto.nameAr ?? null,
+          description: dto.description ?? null,
+          descriptionAr: dto.descriptionAr ?? null,
           bedType: dto.bedType,
           baseOccupancy: dto.baseOccupancy,
           maxAdults: dto.maxAdults,
           maxChildren: dto.maxChildren ?? 0,
           sizeSqm: dto.sizeSqm ?? null,
+          view: dto.view ?? null,
+          viewAr: dto.viewAr ?? null,
+          hasBalcony: dto.hasBalcony ?? false,
           features: dto.features ?? [],
+          featuresAr: dto.featuresAr ?? [],
+          occupancyNotes: dto.occupancyNotes ?? null,
+          occupancyNotesAr: dto.occupancyNotesAr ?? null,
           status: "DRAFT",
           createdById: actor.id,
           updatedById: actor.id,
@@ -127,7 +136,7 @@ export class AdminRoomsService {
     const existing = await this.get(hotelId, roomId);
     const baseOccupancy = dto.baseOccupancy ?? existing.baseOccupancy;
     const maxAdults = dto.maxAdults ?? existing.maxAdults;
-    if (baseOccupancy > maxAdults) {
+    if (baseOccupancy !== null && maxAdults !== null && baseOccupancy > maxAdults) {
       throw Errors.conflict("VALIDATION_FAILED", "Base occupancy cannot exceed the maximum number of adults");
     }
     return this.prisma.$transaction(async (tx) => {

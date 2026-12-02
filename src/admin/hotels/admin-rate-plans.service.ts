@@ -41,6 +41,15 @@ export class AdminRatePlansService {
     if (!policy) throw Errors.notFound("Cancellation policy");
     const existing = await this.prisma.ratePlan.findUnique({ where: { roomId_code: { roomId, code: dto.code } } });
     if (existing) throw Errors.conflict("CODE_TAKEN", "This rate plan code is already in use for this room");
+    const pricingMode = dto.pricingMode ?? "FIXED_PRICE";
+    // A FIXED_PRICE plan must always have a real price; a CONTACT_FOR_PRICE plan must never carry
+    // one (even a well-meaning placeholder), since the whole point is that it has no public price.
+    if (pricingMode === "FIXED_PRICE" && dto.basePricePerNight === undefined) {
+      throw Errors.conflict("VALIDATION_FAILED", "basePricePerNight is required for a FIXED_PRICE rate plan");
+    }
+    if (pricingMode === "CONTACT_FOR_PRICE" && dto.basePricePerNight !== undefined) {
+      throw Errors.conflict("VALIDATION_FAILED", "basePricePerNight must be omitted for a CONTACT_FOR_PRICE rate plan");
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.ratePlan.create({
@@ -53,7 +62,8 @@ export class AdminRatePlansService {
           isRefundable: dto.isRefundable,
           cancellationPolicyId: dto.cancellationPolicyId,
           currency: dto.currency.toUpperCase(),
-          basePricePerNight: dto.basePricePerNight,
+          basePricePerNight: dto.basePricePerNight ?? null,
+          pricingMode,
           extraAdultPerNight: dto.extraAdultPerNight ?? null,
           extraChildPerNight: dto.extraChildPerNight ?? null,
           status: "DRAFT",

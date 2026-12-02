@@ -3,6 +3,7 @@ import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Length } from 
 import { toBoolean, toNumber, toTrimmed } from "../../catalog/common/query";
 
 const MEAL_PLANS = ["ROOM_ONLY", "BREAKFAST", "HALF_BOARD", "FULL_BOARD", "ALL_INCLUSIVE"] as const;
+const PRICING_MODES = ["FIXED_PRICE", "CONTACT_FOR_PRICE"] as const;
 
 export class CreateRatePlanDto {
   @Transform(toTrimmed)
@@ -29,9 +30,16 @@ export class CreateRatePlanDto {
   @Length(3, 3)
   currency!: string;
 
+  // Required for FIXED_PRICE, must be omitted for CONTACT_FOR_PRICE — enforced in the service
+  // layer (not here) since the rule depends on the sibling `pricingMode` field.
+  @IsOptional()
   @Transform(toNumber)
   @IsNumber()
-  basePricePerNight!: number;
+  basePricePerNight?: number;
+
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: (typeof PRICING_MODES)[number];
 
   @IsOptional()
   @Transform(toNumber)
@@ -67,6 +75,10 @@ export class UpdateRatePlanDto {
   @Transform(toNumber)
   @IsNumber()
   basePricePerNight?: number;
+
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: (typeof PRICING_MODES)[number];
 
   @IsOptional()
   @Transform(toNumber)

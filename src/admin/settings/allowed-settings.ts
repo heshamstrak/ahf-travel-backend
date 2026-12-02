@@ -83,8 +83,13 @@ const schemas: Record<AllowedSettingKey, z.ZodTypeAny> = {
   "branding.theme": brandingThemeSchema,
   "branding.hero": brandingHeroSchema,
   /** The phone number shown on the public Contact-for-Price / WhatsApp CTA for products with no
-   *  online checkout (see PricingMode.CONTACT_FOR_PRICE). */
-  "contact.whatsappNumber": z.string().min(1).max(30),
+   *  online checkout (see PricingMode.CONTACT_FOR_PRICE). E.164 international format: an optional
+   *  leading "+", then 7-15 digits with no leading zero (the country code's first digit), e.g.
+   *  "+201001234567". This is also exactly the shape wa.me itself requires. */
+  "contact.whatsappNumber": z
+    .string()
+    .trim()
+    .regex(/^\+?[1-9]\d{6,14}$/, "must be an international number, e.g. +201001234567 (digits only, optional leading +)"),
 };
 
 export function validateSettingValue(key: AllowedSettingKey, value: unknown): unknown {

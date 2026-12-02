@@ -63,6 +63,13 @@ export class ProductPricer {
     const plan = await this.repo.findSellableRatePlan(ratePlanId);
     if (!plan) throw notFound("Rate");
     assertBookable(plan.pricingMode);
+    // A FIXED_PRICE rate plan must always carry a real price and occupancy — these are only ever
+    // null on a CONTACT_FOR_PRICE row (or one still pending verification, which must stay DRAFT).
+    // assertBookable already rejected CONTACT_FOR_PRICE above, so reaching here with a null is a
+    // data bug, not a user error — fail loudly rather than let a null slip into the price math.
+    if (plan.basePricePerNight === null || plan.room.baseOccupancy === null || plan.room.maxAdults === null || plan.room.maxChildren === null) {
+      throw new PricingConfigError(`rate plan ${plan.id} is FIXED_PRICE but is missing a base price or occupancy`);
+    }
     if (sel.checkIn < today) throw inThePast("checkIn");
     const nights = dayDifference(sel.checkIn, sel.checkOut);
     if (nights < 1) throw new PricingRejection(422, "VALIDATION_FAILED", "checkOut must be after checkIn", "checkOut");

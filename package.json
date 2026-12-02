@@ -17,6 +17,7 @@
     "prisma:migrate:test": "node scripts/migrate-test.mjs",
     "db:seed": "prisma db seed",
     "db:seed:test": "node scripts/seed-test.mjs",
+    "seed:hotel-catalog": "ts-node --transpile-only prisma/seed/hotel-catalog/cli.ts",
     "test": "jest --selectProjects unit",
     "test:integration": "node scripts/run-integration.mjs",
     "test:all": "npm run test && npm run test:integration"

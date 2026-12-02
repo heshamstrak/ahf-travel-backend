@@ -17,6 +17,12 @@ export class CreateHotelDto {
   @Length(1, 160)
   name!: string;
 
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 160)
+  nameAr?: string;
+
   @IsUUID()
   destinationId!: string;
 
@@ -34,6 +40,18 @@ export class CreateHotelDto {
   addressLine!: string;
 
   @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 80)
+  governorate?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 80)
+  district?: string;
+
+  @IsOptional()
   @Transform(toNumber)
   @IsNumber()
   latitude?: number;
@@ -46,6 +64,16 @@ export class CreateHotelDto {
   @IsString()
   description!: string;
 
+  @IsOptional()
+  @IsString()
+  descriptionAr?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 255)
+  websiteUrl?: string;
+
   @Matches(TIME_PATTERN, { message: "must be HH:MM" })
   checkInTime!: string;
 
@@ -57,6 +85,11 @@ export class CreateHotelDto {
   @IsArray()
   @ArrayUnique()
   amenities?: string[];
+
+  @IsOptional()
+  @Transform(toStringList)
+  @IsArray()
+  amenitiesAr?: string[];
 }
 
 export class UpdateHotelDto {
@@ -64,6 +97,12 @@ export class UpdateHotelDto {
   @IsString()
   @Length(1, 160)
   name?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 160)
+  nameAr?: string;
 
   @IsOptional()
   @IsIn(PROPERTY_TYPES)
@@ -82,6 +121,18 @@ export class UpdateHotelDto {
   addressLine?: string;
 
   @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 80)
+  governorate?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 80)
+  district?: string;
+
+  @IsOptional()
   @Transform(toNumber)
   @IsNumber()
   latitude?: number;
@@ -96,6 +147,16 @@ export class UpdateHotelDto {
   description?: string;
 
   @IsOptional()
+  @IsString()
+  descriptionAr?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 255)
+  websiteUrl?: string;
+
+  @IsOptional()
   @Matches(TIME_PATTERN, { message: "must be HH:MM" })
   checkInTime?: string;
 
@@ -108,4 +169,9 @@ export class UpdateHotelDto {
   @IsArray()
   @ArrayUnique()
   amenities?: string[];
+
+  @IsOptional()
+  @Transform(toStringList)
+  @IsArray()
+  amenitiesAr?: string[];
 }

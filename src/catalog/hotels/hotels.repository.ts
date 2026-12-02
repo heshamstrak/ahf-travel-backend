@@ -32,6 +32,7 @@ export interface HotelSearchRow {
   id: string;
   slug: string;
   name: string;
+  nameAr: string | null;
   propertyType: string;
   starRating: number;
   addressLine: string;
@@ -45,7 +46,11 @@ export interface HotelSearchRow {
   fromCurrency: string | null;
 }
 
-/** Cheapest published rate plan of published rooms, per hotel. One LATERAL subquery, index-backed. */
+/** Cheapest published, FIXED_PRICE rate plan of published rooms, per hotel. One LATERAL subquery,
+ *  index-backed. A CONTACT_FOR_PRICE rate plan is excluded from this computation entirely — it has
+ *  no real price to surface, and must never leak one through a card's "from price", a maxPrice
+ *  filter, or a price-sort. A hotel whose only rooms are CONTACT_FOR_PRICE gets fp.price = NULL,
+ *  which the frontend already renders as "Price on request". */
 const FROM_PRICE = Prisma.sql`
   LEFT JOIN LATERAL (
     SELECT rp."basePricePerNight" AS price, rp.currency AS currency
@@ -54,6 +59,7 @@ const FROM_PRICE = Prisma.sql`
      WHERE r."hotelId" = h.id
        AND r.status = 'PUBLISHED' AND r."deletedAt" IS NULL
        AND rp.status = 'PUBLISHED'
+       AND rp."pricingMode" = 'FIXED_PRICE'
      ORDER BY rp."basePricePerNight" ASC, rp.id ASC
      LIMIT 1
   ) fp ON true`;
@@ -105,7 +111,7 @@ export class HotelsRepository {
     const where = this.searchWhere(filter);
     const from = Prisma.sql`FROM "Hotel" h JOIN "Destination" d ON d.id = h."destinationId" ${FROM_PRICE}`;
     const items = this.prisma.$queryRaw<HotelSearchRow[]>`
-      SELECT h.id, h.slug, h.name, h."propertyType"::text AS "propertyType", h."starRating",
+      SELECT h.id, h.slug, h.name, h."nameAr", h."propertyType"::text AS "propertyType", h."starRating",
              h."addressLine", h."guestRatingAvg", h."reviewCount", h.amenities,
              d.id AS "destinationId", d.slug AS "destinationSlug", d.name AS "destinationName",
              fp.price AS "fromPrice", fp.currency AS "fromCurrency"
@@ -128,7 +134,7 @@ export class HotelsRepository {
         destination: { select: { id: true, slug: true, name: true } },
         rooms: {
           where: PUBLIC_ROOM,
-          select: { ratePlans: { where: PUBLIC_RATE_PLAN, select: { basePricePerNight: true, currency: true } } },
+          select: { ratePlans: { where: PUBLIC_RATE_PLAN, select: { basePricePerNight: true, currency: true, pricingMode: true } } },
         },
       },
     });

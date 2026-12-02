@@ -1,6 +1,6 @@
 import { Transform } from "class-transformer";
-import { IsBoolean, IsIn, IsInt, IsOptional, IsUUID, Length, Min } from "class-validator";
-import { toBoolean, toInt } from "../../catalog/common/query";
+import { Equals, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Min } from "class-validator";
+import { toBoolean, toInt, toTrimmed } from "../../catalog/common/query";
 
 /** Every owner type Media supports except PAYMENT_PROOF: that one is created only by the payments
  *  module's own InstaPay submission flow, never through this general admin upload endpoint. */
@@ -39,6 +39,46 @@ export class UploadMediaDto {
   @Transform(toBoolean)
   @IsBoolean()
   isCover?: boolean;
+}
+
+export class ImportMediaFromUrlDto {
+  @IsIn(PUBLIC_MEDIA_OWNER_TYPES)
+  ownerType!: PublicMediaOwnerType;
+
+  @IsUUID()
+  ownerId!: string;
+
+  @Transform(toTrimmed)
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
+  @Length(1, 2048)
+  url!: string;
+
+  @Length(1, 255)
+  altText!: string;
+
+  /** Who to credit and under what terms — required, never defaulted, so a row can never be
+   *  imported without a human having actually typed a real answer. */
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 255)
+  attribution!: string;
+
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 40)
+  licenseCode!: string;
+
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  isCover?: boolean;
+
+  /** The admin's explicit, typed confirmation that this specific image is cleared for use here —
+   *  the one checkbox this whole feature exists to make meaningful. Must be exactly `true`; there
+   *  is no default, so omitting it (not just leaving it `false`) also fails validation. */
+  @Transform(toBoolean)
+  @Equals(true, { message: "you must confirm you have the right to use this image" })
+  confirmedUsageRights!: boolean;
 }
 
 export class UpdateMediaDto {

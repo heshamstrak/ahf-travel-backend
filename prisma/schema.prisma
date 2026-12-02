@@ -268,8 +268,8 @@ model User {
   tokens            AuthToken[]
   bookings          Booking[]
   favorites         Favorite[]
-  assignedInquiries Inquiry[] @relation("InquiryAssignee")
-  inquiries         Inquiry[] @relation("InquiryCustomer")
+  assignedInquiries Inquiry[]   @relation("InquiryAssignee")
+  inquiries         Inquiry[]   @relation("InquiryCustomer")
 
   @@index([role, status])
 }
@@ -447,16 +447,25 @@ model Hotel {
   propertyType      PropertyType
   starRating        Int // CHECK BETWEEN 1 AND 5
   addressLine       String        @db.VarChar(255)
+  governorate       String?       @db.VarChar(80)
+  district          String?       @db.VarChar(80)
   latitude          Decimal?      @db.Decimal(9, 6)
   longitude         Decimal?      @db.Decimal(9, 6)
   description       String        @db.Text
+  nameAr            String?       @db.VarChar(160)
+  descriptionAr     String?       @db.Text
+  websiteUrl        String?       @db.VarChar(255)
   checkInTime       String        @db.VarChar(5) // "14:00", local Africa/Cairo
   checkOutTime      String        @db.VarChar(5)
   amenities         String[] // catalogue codes, GIN index; replaces HotelAmenity table
+  amenitiesAr       String[] // parallel to `amenities`, same order and length; display-only
   guestRatingAvg    Decimal       @default(0) @db.Decimal(3, 1) // set by import in V1
   reviewCount       Int           @default(0)
   fromPriceAmount   Decimal?      @db.Decimal(12, 2) // cached cheapest rate plan, refreshed by job
   fromPriceCurrency String?       @db.Char(3)
+  // Supplier contact for internal operational follow-up only (never read by any public endpoint;
+  // distinct from the customer-facing AHF Travel WhatsApp number used on CONTACT_FOR_PRICE CTAs).
+  internalContact   Json?
   status            ContentStatus @default(DRAFT)
   createdById       String?       @db.Uuid
   updatedById       String?       @db.Uuid
@@ -475,22 +484,37 @@ model Hotel {
 }
 
 model Room {
-  id            String        @id @default(uuid()) @db.Uuid
-  hotelId       String        @db.Uuid
-  code          String        @db.VarChar(40)
-  name          String        @db.VarChar(120)
-  bedType       String        @db.VarChar(80)
-  baseOccupancy Int // adults included in the base rate
-  maxAdults     Int
-  maxChildren   Int           @default(0)
-  sizeSqm       Int?
-  features      String[] // display labels
-  status        ContentStatus @default(DRAFT)
-  createdById   String?       @db.Uuid
-  updatedById   String?       @db.Uuid
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  deletedAt     DateTime?
+  id               String        @id @default(uuid()) @db.Uuid
+  hotelId          String        @db.Uuid
+  code             String        @db.VarChar(40)
+  name             String        @db.VarChar(120)
+  nameAr           String?       @db.VarChar(120)
+  description      String?       @db.Text
+  descriptionAr    String?       @db.Text
+  // Nullable rather than a required, possibly-guessed number: a verified-but-not-yet-fully-specified
+  // room (real name confirmed, size/beds/occupancy not yet confirmed by an authoritative source) is
+  // kept in DRAFT with these left null, rather than inventing a plausible-looking default.
+  bedType          String?       @db.VarChar(80)
+  baseOccupancy    Int? // adults included in the base rate
+  maxAdults        Int?
+  maxChildren      Int?
+  sizeSqm          Int?
+  // Only set when a source explicitly confirms it — never assumed from the hotel's general location.
+  view             String?       @db.VarChar(60) // e.g. "Nile View", "City View", "Garden View", "Pool View"
+  viewAr           String?       @db.VarChar(60)
+  hasBalcony       Boolean       @default(false)
+  features         String[] // display labels
+  featuresAr       String[] // parallel to `features`, same order and length
+  // Free-form fallback for adult/child occupancy combinations the flat int fields above can't
+  // express precisely (e.g. "3 adults OR 2 adults + 1 child"), per the verified source.
+  occupancyNotes   String?       @db.Text
+  occupancyNotesAr String?       @db.Text
+  status           ContentStatus @default(DRAFT)
+  createdById      String?       @db.Uuid
+  updatedById      String?       @db.Uuid
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
 
   hotel        Hotel           @relation(fields: [hotelId], references: [id])
   ratePlans    RatePlan[]
@@ -511,7 +535,10 @@ model RatePlan {
   isRefundable         Boolean
   cancellationPolicyId String        @db.Uuid
   currency             String        @db.Char(3)
-  basePricePerNight    Decimal       @db.Decimal(12, 2) // for baseOccupancy adults
+  // Nullable so a genuine CONTACT_FOR_PRICE-only rate plan (no real commercial price to show —
+  // see PricingMode) never has to carry an invented placeholder number at the DB layer; every
+  // read site already treats this as potentially absent (see hotels.service.ts / ProductPricer).
+  basePricePerNight    Decimal?      @db.Decimal(12, 2) // for baseOccupancy adults
   extraAdultPerNight   Decimal?      @db.Decimal(12, 2) // per adult above baseOccupancy
   extraChildPerNight   Decimal?      @db.Decimal(12, 2)
   pricingMode          PricingMode   @default(FIXED_PRICE)
@@ -1114,8 +1141,10 @@ model Inquiry {
   productId     String?       @db.Uuid
   serviceName   String?       @db.VarChar(200)
   serviceSlug   String?       @db.VarChar(120)
-  /** Free-form label→value pairs (dates, guest/passenger counts, route, …) shown verbatim in the
-   *  admin detail view — "Requested dates and requirements" — separate from the free-text message. */
+  /**
+   * Free-form label→value pairs (dates, guest/passenger counts, route, …) shown verbatim in the
+   * admin detail view — "Requested dates and requirements" — separate from the free-text message.
+   */
   details       Json?
   customerId    String?       @db.Uuid
   locale        String        @db.VarChar(5)

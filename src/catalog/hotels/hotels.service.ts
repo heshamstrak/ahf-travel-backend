@@ -15,6 +15,7 @@ export interface HotelSummary {
   id: string;
   slug: string;
   name: string;
+  nameAr: string | null;
   propertyType: string;
   starRating: number;
   addressLine: string;
@@ -40,16 +41,22 @@ export interface HotelDetail {
   id: string;
   slug: string;
   name: string;
+  nameAr: string | null;
   propertyType: string;
   starRating: number;
   addressLine: string;
+  governorate: string | null;
+  district: string | null;
+  websiteUrl: string | null;
   latitude: string | null;
   longitude: string | null;
   destination: { id: string; slug: string; name: string };
   guestRating: { average: string | null; reviewCount: number };
   amenities: string[];
+  amenitiesAr: string[];
   fromPricePerNight: { amount: string; currency: string } | null;
   description: string;
+  descriptionAr: string | null;
   checkInTime: string;
   checkOutTime: string;
   images: PublicImage[];
@@ -62,7 +69,9 @@ export interface PublicRatePlan {
   mealPlan: string;
   isRefundable: boolean;
   currency: string;
-  basePricePerNight: string;
+  pricingMode: "FIXED_PRICE" | "CONTACT_FOR_PRICE";
+  /** Null when pricingMode is CONTACT_FOR_PRICE. */
+  basePricePerNight: string | null;
   extraAdultPerNight: string | null;
   extraChildPerNight: string | null;
   cancellationPolicy: { code: string; name: string; description: string; rules: unknown };
@@ -72,12 +81,23 @@ export interface PublicRoom {
   id: string;
   code: string;
   name: string;
-  bedType: string;
-  baseOccupancy: number;
-  maxAdults: number;
-  maxChildren: number;
+  nameAr: string | null;
+  description: string | null;
+  descriptionAr: string | null;
+  /** Null when this room category is still pending full verification (real name confirmed, specs
+   *  not yet sourced) — the admin UI and frontend must show "not yet specified", never a guess. */
+  bedType: string | null;
+  baseOccupancy: number | null;
+  maxAdults: number | null;
+  maxChildren: number | null;
   sizeSqm: number | null;
+  view: string | null;
+  viewAr: string | null;
+  hasBalcony: boolean;
   features: string[];
+  featuresAr: string[];
+  occupancyNotes: string | null;
+  occupancyNotesAr: string | null;
   images: PublicImage[];
   ratePlans: PublicRatePlan[];
 }
@@ -150,16 +170,22 @@ export class HotelsService {
       id: hotel.id,
       slug: hotel.slug,
       name: hotel.name,
+      nameAr: hotel.nameAr,
       propertyType: hotel.propertyType,
       starRating: hotel.starRating,
       addressLine: hotel.addressLine,
+      governorate: hotel.governorate,
+      district: hotel.district,
+      websiteUrl: hotel.websiteUrl,
       latitude: decimalText(hotel.latitude),
       longitude: decimalText(hotel.longitude),
       destination: hotel.destination,
       guestRating: { average: decimalText(hotel.guestRatingAvg), reviewCount: hotel.reviewCount },
       amenities: hotel.amenities,
+      amenitiesAr: hotel.amenitiesAr,
       fromPricePerNight: cheapest,
       description: hotel.description,
+      descriptionAr: hotel.descriptionAr,
       checkInTime: hotel.checkInTime,
       checkOutTime: hotel.checkOutTime,
       images,
@@ -178,12 +204,21 @@ export class HotelsService {
       id: room.id,
       code: room.code,
       name: room.name,
+      nameAr: room.nameAr,
+      description: room.description,
+      descriptionAr: room.descriptionAr,
       bedType: room.bedType,
       baseOccupancy: room.baseOccupancy,
       maxAdults: room.maxAdults,
       maxChildren: room.maxChildren,
       sizeSqm: room.sizeSqm,
+      view: room.view,
+      viewAr: room.viewAr,
+      hasBalcony: room.hasBalcony,
       features: room.features,
+      featuresAr: room.featuresAr,
+      occupancyNotes: room.occupancyNotes,
+      occupancyNotesAr: room.occupancyNotesAr,
       images: images.get(room.id) ?? [],
       ratePlans: room.ratePlans.map((rate) => ({
         id: rate.id,
@@ -192,7 +227,8 @@ export class HotelsService {
         mealPlan: rate.mealPlan,
         isRefundable: rate.isRefundable,
         currency: rate.currency,
-        basePricePerNight: moneyAmount(rate.basePricePerNight) as string,
+        pricingMode: rate.pricingMode,
+        basePricePerNight: rate.pricingMode === "FIXED_PRICE" ? (moneyAmount(rate.basePricePerNight) as string) : null,
         extraAdultPerNight: moneyAmount(rate.extraAdultPerNight),
         extraChildPerNight: moneyAmount(rate.extraChildPerNight),
         cancellationPolicy: rate.cancellationPolicy,
@@ -206,6 +242,7 @@ function toSummary(row: HotelSearchRow, image: PublicImage | null, stay: StayEch
     id: row.id,
     slug: row.slug,
     name: row.name,
+    nameAr: row.nameAr,
     propertyType: row.propertyType,
     starRating: row.starRating,
     addressLine: row.addressLine,
@@ -222,10 +259,14 @@ function toSummary(row: HotelSearchRow, image: PublicImage | null, stay: StayEch
 }
 
 function cheapestRate(
-  rates: { basePricePerNight: { toString(): string }; currency: string }[],
+  rates: { basePricePerNight: { toString(): string } | null; currency: string; pricingMode: "FIXED_PRICE" | "CONTACT_FOR_PRICE" }[],
 ): { amount: string; currency: string } | null {
   let best: { amount: string; currency: string; value: number } | null = null;
   for (const rate of rates) {
+    // A null price should only ever occur on a CONTACT_FOR_PRICE row (already excluded above) or a
+    // draft row pending verification (never PUBLISHED, so never reaches this query) — skip rather
+    // than let it crash or surface as a fake "from" price.
+    if (rate.pricingMode !== "FIXED_PRICE" || rate.basePricePerNight === null) continue;
     const value = Number(rate.basePricePerNight.toString());
     if (best === null || value < best.value) {
       best = { amount: moneyAmount(rate.basePricePerNight.toString()) as string, currency: rate.currency, value };

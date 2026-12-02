@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer";
-import { ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min } from "class-validator";
+import { ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min } from "class-validator";
 import { toInt, toTrimmed } from "../../catalog/common/query";
 import { toStringList } from "../../catalog/common/lists";
 import { PageQueryDto } from "../../catalog/common/query";
@@ -31,6 +31,20 @@ export class CreateRoomDto {
   @IsString()
   @Length(1, 120)
   name!: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 120)
+  nameAr?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  descriptionAr?: string;
 
   @IsString()
   @Length(1, 80)
@@ -64,6 +78,35 @@ export class CreateRoomDto {
   @IsArray()
   @ArrayUnique()
   features?: string[];
+
+  @IsOptional()
+  @Transform(toStringList)
+  @IsArray()
+  featuresAr?: string[];
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 60)
+  view?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 60)
+  viewAr?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  hasBalcony?: boolean;
+
+  @IsOptional()
+  @IsString()
+  occupancyNotes?: string;
+
+  @IsOptional()
+  @IsString()
+  occupancyNotesAr?: string;
 }
 
 export class UpdateRoomDto {
@@ -71,6 +114,20 @@ export class UpdateRoomDto {
   @IsString()
   @Length(1, 120)
   name?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 120)
+  nameAr?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  descriptionAr?: string;
 
   @IsOptional()
   @IsString()
@@ -107,4 +164,33 @@ export class UpdateRoomDto {
   @IsArray()
   @ArrayUnique()
   features?: string[];
+
+  @IsOptional()
+  @Transform(toStringList)
+  @IsArray()
+  featuresAr?: string[];
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 60)
+  view?: string;
+
+  @IsOptional()
+  @Transform(toTrimmed)
+  @IsString()
+  @Length(1, 60)
+  viewAr?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  hasBalcony?: boolean;
+
+  @IsOptional()
+  @IsString()
+  occupancyNotes?: string;
+
+  @IsOptional()
+  @IsString()
+  occupancyNotesAr?: string;
 }

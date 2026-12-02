@@ -140,6 +140,51 @@ describe("Admin catalogue CRUD (integration)", () => {
       });
       expect(res.status).toBe(201);
       expect(res.body.status).toBe("DRAFT");
+      expect(res.body.pricingMode).toBe("FIXED_PRICE");
+    });
+
+    it("creates a CONTACT_FOR_PRICE rate plan (no price) and can switch it back to FIXED_PRICE by supplying one", async () => {
+      // A CONTACT_FOR_PRICE rate plan must never carry a price, not even a placeholder — the plan
+      // has no real public price to show, and the create endpoint now rejects the combination.
+      const created = await a().post(`${ADMIN}/hotels/${hotelId}/rooms/${roomId}/rate-plans`).send({
+        code: "QUOTE",
+        name: "Ask for a quote",
+        isRefundable: true,
+        cancellationPolicyId: policyId,
+        currency: "EGP",
+        pricingMode: "CONTACT_FOR_PRICE",
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.pricingMode).toBe("CONTACT_FOR_PRICE");
+      expect(created.body.basePricePerNight).toBeNull();
+
+      const updated = await a()
+        .patch(`${ADMIN}/hotels/${hotelId}/rooms/${roomId}/rate-plans/${created.body.id as string}`)
+        .send({ pricingMode: "FIXED_PRICE", basePricePerNight: "1000.00" });
+      expect(updated.status).toBe(200);
+      expect(updated.body.pricingMode).toBe("FIXED_PRICE");
+    });
+
+    it("rejects a CONTACT_FOR_PRICE create that supplies a price, and a FIXED_PRICE create that omits one", async () => {
+      const withPrice = await a().post(`${ADMIN}/hotels/${hotelId}/rooms/${roomId}/rate-plans`).send({
+        code: "QUOTE-BAD",
+        name: "Should fail",
+        isRefundable: true,
+        cancellationPolicyId: policyId,
+        currency: "EGP",
+        basePricePerNight: "1000.00",
+        pricingMode: "CONTACT_FOR_PRICE",
+      });
+      expect(withPrice.status).toBe(409);
+
+      const withoutPrice = await a().post(`${ADMIN}/hotels/${hotelId}/rooms/${roomId}/rate-plans`).send({
+        code: "FIXED-BAD",
+        name: "Should also fail",
+        isRefundable: true,
+        cancellationPolicyId: policyId,
+        currency: "EGP",
+      });
+      expect(withoutPrice.status).toBe(409);
     });
 
     it("lists this room in the standalone cross-hotel rooms table, with its hotel name and rate-plan count", async () => {
@@ -148,7 +193,8 @@ describe("Admin catalogue CRUD (integration)", () => {
       const row = res.body.items.find((r: { id: string }) => r.id === roomId);
       expect(row).toBeDefined();
       expect(row.hotelId).toBe(hotelId);
-      expect(row.ratePlanCount).toBe(1);
+      // 2: the earlier "FLEX" rate plan plus the "QUOTE" one from the pricingMode test above.
+      expect(row.ratePlanCount).toBe(2);
       expect(row.status).toBe("DRAFT");
     });
 
