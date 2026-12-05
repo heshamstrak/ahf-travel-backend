@@ -5,7 +5,7 @@ import { AppError, Errors } from "../../common/errors";
 import { writeAudit } from "../../common/audit";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AdminActor, auditActorOf } from "../common/admin-actor";
-import { ImportMediaFromUrlDto, ListMediaQuery, UpdateMediaDto, UploadMediaDto } from "./admin-media.dto";
+import { ImportMediaFromUrlDto, ListMediaQuery, UpdateMediaDto, UploadMediaDto, VIDEO_CAPABLE_OWNER_TYPES } from "./admin-media.dto";
 import { validateImageFile } from "./image-validation";
 import { generatePublicMediaObjectName, PUBLIC_MEDIA_STORAGE } from "./public-media-storage";
 import type { FileStorage } from "../../payments/storage";
@@ -42,6 +42,10 @@ export class AdminMediaService {
           return this.prisma.package.findUnique({ where: { id: ownerId }, select: { id: true } });
         case "SITE_BRANDING":
           return BRANDING_SLOT_OWNER_IDS.includes(ownerId) ? { id: ownerId } : null;
+        case "HERO_SLIDE_DESKTOP":
+        case "HERO_SLIDE_MOBILE":
+        case "HERO_SLIDE_POSTER":
+          return this.prisma.heroSlide.findUnique({ where: { id: ownerId }, select: { id: true } });
       }
     })();
     if (!exists) throw Errors.notFound("Owner record");
@@ -61,7 +65,7 @@ export class AdminMediaService {
 
   async upload(dto: UploadMediaDto, file: { buffer: Buffer; size: number }, maxBytes: number, actor: AdminActor) {
     await this.assertOwnerExists(dto.ownerType, dto.ownerId);
-    const validated = validateImageFile(file, maxBytes);
+    const validated = validateImageFile(file, maxBytes, { allowVideo: VIDEO_CAPABLE_OWNER_TYPES.includes(dto.ownerType) });
     const objectName = generatePublicMediaObjectName(validated.extension);
     const stored = await this.storage.save(objectName, file.buffer);
 
@@ -175,7 +179,7 @@ export class AdminMediaService {
     }
     const buffer = Buffer.concat(chunks);
 
-    const validated = validateImageFile({ buffer, size: buffer.length }, maxBytes);
+    const validated = validateImageFile({ buffer, size: buffer.length }, maxBytes, { allowVideo: VIDEO_CAPABLE_OWNER_TYPES.includes(dto.ownerType) });
     const objectName = generatePublicMediaObjectName(validated.extension);
     const stored = await this.storage.save(objectName, buffer);
 
@@ -256,7 +260,7 @@ export class AdminMediaService {
     const existing = await this.prisma.media.findUnique({ where: { id } });
     if (!existing || existing.deletedAt) throw Errors.notFound("Media");
 
-    const validated = validateImageFile(file, maxBytes);
+    const validated = validateImageFile(file, maxBytes, { allowVideo: VIDEO_CAPABLE_OWNER_TYPES.includes(existing.ownerType as UploadMediaDto["ownerType"]) });
     const objectName = generatePublicMediaObjectName(validated.extension);
     const stored = await this.storage.save(objectName, file.buffer);
 
@@ -324,6 +328,7 @@ export class AdminMediaService {
     altText: string;
     isCover: boolean;
     sortOrder: number;
+    mimeType?: string;
   }) {
     return {
       id: media.id,
@@ -339,6 +344,7 @@ export class AdminMediaService {
       sourceUrl: media.sourceUrl ?? null,
       attribution: media.attribution ?? null,
       licenseCode: media.licenseCode ?? null,
+      mimeType: media.mimeType ?? null,
     };
   }
 }

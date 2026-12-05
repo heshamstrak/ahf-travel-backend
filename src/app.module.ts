@@ -18,6 +18,7 @@ import { CarsModule } from "./catalog/cars/cars.module";
 import { TransfersModule } from "./catalog/transfers/transfers.module";
 import { PackagesModule } from "./catalog/packages/packages.module";
 import { ConferenceEventsModule } from "./catalog/conference-events/conference-events.module";
+import { HeroSlidesModule } from "./catalog/hero-slides/hero-slides.module";
 import { QuotesModule } from "./quotes/quotes.module";
 import { BookingsModule } from "./bookings/bookings.module";
 import { InquiriesModule } from "./inquiries/inquiries.module";
@@ -49,6 +50,7 @@ import { AdminModule } from "./admin/admin.module";
     TransfersModule,
     PackagesModule,
     ConferenceEventsModule,
+    HeroSlidesModule,
     QuotesModule,
     BookingsModule,
     InquiriesModule,

@@ -109,6 +109,15 @@ enum MediaOwnerType {
   SITE_BRANDING // Logo, favicon, header and hero background images. ownerId is a fixed per-slot
   // constant (see admin/settings/branding-slots.ts), not a real catalogue row — there is nothing
   // else for a site-wide image to belong to.
+  HERO_SLIDE_DESKTOP // One of these three per HeroSlide — a slide needs a specific single image/
+  HERO_SLIDE_MOBILE // video per role, not a gallery, so each role is its own owner type keyed by
+  HERO_SLIDE_POSTER // the real HeroSlide.id (same polymorphic pattern as Hotel/Room, just split
+  // three ways instead of one "cover + gallery").
+}
+
+enum HeroSlideMediaType {
+  IMAGE
+  VIDEO
 }
 
 enum PropertyType {
@@ -341,6 +350,39 @@ model ExchangeRate {
   fetchedAt     DateTime
 
   @@id([baseCurrency, quoteCurrency])
+}
+
+// Homepage hero carousel, admin-managed. Zero active rows is a valid, expected state (the
+// frontend falls back to the existing static branding.hero section — see Hero.tsx) — this is a
+// genuinely new, additive module, not a replacement for that fallback.
+model HeroSlide {
+  id             String             @id @default(uuid()) @db.Uuid
+  mediaType      HeroSlideMediaType @default(IMAGE)
+  badgeEn        String?            @db.VarChar(120)
+  badgeAr        String?            @db.VarChar(120)
+  titleEn        String             @db.VarChar(200)
+  titleAr        String?            @db.VarChar(200)
+  descriptionEn  String?            @db.Text
+  descriptionAr  String?            @db.Text
+  ctaTextEn      String?            @db.VarChar(60)
+  ctaTextAr      String?            @db.VarChar(60)
+  ctaUrl         String?            @db.VarChar(512)
+  // 0–1; how dark the readability gradient over the media is. Kept as a plain Decimal rather than
+  // reusing any catalogue "opacity" convention — there isn't one yet.
+  overlayOpacity Decimal            @default(0.45) @db.Decimal(3, 2)
+  // CSS object-position, e.g. "center center", "top center" — validated against a small allowlist
+  // at the DTO layer, not a free-form CSS injection point.
+  objectPosition String             @default("center center") @db.VarChar(40)
+  durationMs     Int                @default(6000)
+  sortOrder      Int                @default(0)
+  isActive       Boolean            @default(false)
+  createdById    String?            @db.Uuid
+  updatedById    String?            @db.Uuid
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  deletedAt      DateTime?
+
+  @@index([isActive, sortOrder])
 }
 
 // ---------- Geography and media (3 models) ----------

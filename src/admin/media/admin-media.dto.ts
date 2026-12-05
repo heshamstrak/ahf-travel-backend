@@ -13,7 +13,13 @@ export const PUBLIC_MEDIA_OWNER_TYPES = [
   "TRANSFER_VEHICLE_CLASS",
   "PACKAGE",
   "SITE_BRANDING",
+  "HERO_SLIDE_DESKTOP",
+  "HERO_SLIDE_MOBILE",
+  "HERO_SLIDE_POSTER",
 ] as const;
+/** Desktop/mobile hero-slide media may be a video — every other owner type (including the poster
+ *  slot, which is always a still frame) stays image-only. */
+export const VIDEO_CAPABLE_OWNER_TYPES: readonly PublicMediaOwnerType[] = ["HERO_SLIDE_DESKTOP", "HERO_SLIDE_MOBILE"];
 export type PublicMediaOwnerType = (typeof PUBLIC_MEDIA_OWNER_TYPES)[number];
 
 export class ListMediaQuery {

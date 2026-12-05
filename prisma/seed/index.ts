@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { seedCatalogue } from "./catalogue";
 import { seedDevAdmin } from "./admin";
+import { seedDefaultHeroSlide } from "./hero-slides";
 
 /**
  * Entry point for `prisma db seed` (configured in package.json). Idempotent: safe to run repeatedly.
@@ -16,7 +17,8 @@ async function main(): Promise<void> {
   try {
     const summary = await seedCatalogue(prisma);
     await seedDevAdmin(prisma);
-    console.log("Seed complete:", summary);
+    const heroSlide = await seedDefaultHeroSlide(prisma);
+    console.log("Seed complete:", summary, "heroSlide:", heroSlide);
   } finally {
     await prisma.$disconnect();
   }
